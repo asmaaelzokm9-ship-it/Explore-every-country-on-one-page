@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Country Explorer | World Bank Open Data</title>
+  <meta name="description" content="Search countries, filter by region, read a full country profile, compare two countries side by side and keep a list of favourites. Built with plain HTML, CSS and JavaScript.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#explore">Skip to the country search</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 32 32" role="img" aria-label="Globe logo">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2"></circle>
+          <ellipse cx="16" cy="16" rx="6" ry="13" fill="none" stroke="currentColor" stroke-width="1.6"></ellipse>
+          <path d="M3.6 16h24.8M6.5 9.4h19M6.5 22.6h19" fill="none" stroke="currentColor" stroke-width="1.6"></path>
+        </svg>
+        <span class="brand-text">Country<strong>Explorer</strong></span>
+      </a>
+
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="#explore">Explore</a></li>
+          <li><a class="nav-link" href="#details">Details</a></li>
+          <li><a class="nav-link" href="#compare">Compare</a></li>
+          <li>
+            <a class="nav-link" href="#favourites">
+              Favourites
+              <span class="nav-count" id="nav-favourite-count" aria-hidden="true">0</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= HERO ================= -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">World Bank Open Data &middot; no API key needed</p>
+          <h1 id="hero-title">Explore every country on one page</h1>
+          <p class="hero-lede">
+            Search by name, narrow the list by region, open a full country profile,
+            put two countries side by side in a comparison table, and keep the ones you
+            care about in an editable favourites list.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#explore">Start exploring</a>
+            <a class="btn btn-quiet" href="#compare">Compare two countries</a>
+          </div>
+        </div>
+
+        <dl class="hero-stats" id="hero-stats">
+          <div class="stat">
+            <dt>Countries</dt>
+            <dd id="stat-countries">--</dd>
+          </div>
+          <div class="stat">
+            <dt>Regions</dt>
+            <dd id="stat-regions">--</dd>
+          </div>
+          <div class="stat">
+            <dt>API key</dt>
+            <dd>Not needed</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ================= EXPLORE ================= -->
+    <section class="section" id="explore" aria-labelledby="explore-title">
+      <header class="section-head">
+        <h2 id="explore-title">Explore countries</h2>
+        <p class="section-sub">
+          Every country in the World Bank list, with its capital city, region, income group and population.
+        </p>
+      </header>
+
+      <form class="search-form" id="search-form" novalidate>
+        <div class="field field-grow">
+          <label for="search-input">Country name</label>
+          <input
+            id="search-input"
+            name="query"
+            type="search"
+            placeholder="Try Egypt, Kenya or Japan"
+            autocomplete="off"
+            required
+            minlength="2"
+            maxlength="40"
+            aria-describedby="search-hint search-error">
+        </div>
+
+        <div class="field">
+          <label for="region-select">Region</label>
+          <select id="region-select" name="region">
+            <option value="all">All regions</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="sort-select">Sort by</label>
+          <select id="sort-select" name="sort">
+            <option value="name">Name (A to Z)</option>
+            <option value="population">Population (high to low)</option>
+            <option value="region">Region (A to Z)</option>
+          </select>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Search</button>
+          <button class="btn btn-quiet" type="reset" id="reset-filters">Clear</button>
+        </div>
+
+        <div class="form-messages">
+          <p class="field-hint" id="search-hint">Two letters or more. Leave it empty and press Search to browse everything.</p>
+          <p class="form-error" id="search-error" role="alert" hidden></p>
+        </div>
+      </form>
+
+      <div class="status" id="status-loading" hidden>
+        <p class="status-line"><span class="spinner" aria-hidden="true"></span> Loading country data from the World Bank API...</p>
+        <div class="skeleton-grid" aria-hidden="true">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </div>
+
+      <div class="status status-error" id="status-error" role="alert" hidden>
+        <h3>We could not load the country data</h3>
+        <p id="status-error-message">Please check your internet connection and try again.</p>
+        <button class="btn btn-primary" type="button" id="retry-button">Try again</button>
+      </div>
+
+      <div class="status status-empty" id="status-empty" hidden>
+        <h3>No countries match your search</h3>
+        <p id="status-empty-message">Try a shorter word, or clear the filters to see the whole list.</p>
+        <button class="btn btn-primary" type="button" id="empty-reset-button">Clear filters</button>
+      </div>
+
+      <p class="results-meta" id="results-meta" aria-live="polite"></p>
+      <p class="notice" id="data-notice" hidden></p>
+
+      <ul class="card-grid" id="country-grid"></ul>
+
+      <div class="load-more-wrap">
+        <button class="btn btn-quiet" type="button" id="load-more-button" hidden>Show more countries</button>
+      </div>
+    </section>
+
+    <!-- ================= DETAILS ================= -->
+    <section class="section" id="details" aria-labelledby="details-title">
+      <header class="section-head">
+        <h2 id="details-title">Country details</h2>
+        <p class="section-sub">The full profile for the country you picked in the list above.</p>
+      </header>
+
+      <div class="details-empty" id="details-empty">
+        <svg class="details-empty-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle>
+          <path d="M24 14v12l8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+        <p>Pick any country and choose <strong>Details</strong> to open its profile here.</p>
+      </div>
+
+      <article class="details-panel" id="details-panel" hidden>
+        <figure class="details-flag">
+          <img id="details-flag-image" src="" alt="" width="320" height="200">
+          <figcaption id="details-flag-caption"></figcaption>
+        </figure>
+        <div class="details-body">
+          <div class="details-title-row">
+            <div>
+              <p class="eyebrow" id="details-region"></p>
+              <h3 id="details-name"></h3>
+            </div>
+            <button class="btn btn-quiet btn-small" type="button" id="details-close">Close</button>
+          </div>
+          <dl class="facts" id="details-facts"></dl>
+          <div class="details-actions">
+            <button class="btn btn-primary" type="button" id="details-favourite">Add to favourites</button>
+            <button class="btn btn-quiet" type="button" id="details-compare">Compare this country</button>
+          </div>
+          <p class="source-line">
+            Source:
+            <a id="details-source" href="#" target="_blank" rel="noopener">World Bank country record</a>
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= COMPARE ================= -->
+    <section class="section" id="compare" aria-labelledby="compare-title">
+      <header class="section-head">
+        <h2 id="compare-title">Compare two countries</h2>
+        <p class="section-sub">Pick two different countries. Rows that differ are highlighted.</p>
+      </header>
+
+      <form class="compare-form" id="compare-form" novalidate>
+        <div class="field">
+          <label for="compare-a">First country</label>
+          <select id="compare-a" name="countryA" required>
+            <option value="">Choose a country</option>
+          </select>
+        </div>
+        <button class="btn btn-icon swap-button" type="button" id="swap-button" title="Swap the two countries" aria-label="Swap the two countries">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20">
+            <path d="M7 7h11l-3-3M17 17H6l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <div class="field">
+          <label for="compare-b">Second country</label>
+          <select id="compare-b" name="countryB" required>
+            <option value="">Choose a country</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Compare</button>
+          <button class="btn btn-quiet" type="button" id="compare-clear">Clear</button>
+        </div>
+      </form>
+
+      <p class="form-error" id="compare-error" role="alert" hidden></p>
+
+      <div class="compare-empty" id="compare-empty">
+        <p>No comparison yet. Choose two countries above, or press <strong>Compare</strong> on any card.</p>
+      </div>
+
+      <div class="table-wrapper" id="compare-table-wrapper" hidden>
+        <table class="compare-table" id="compare-table">
+          <caption id="compare-caption">Country comparison</caption>
+          <thead>
+            <tr>
+              <th scope="col">Attribute</th>
+              <th scope="col" id="compare-head-a">Country A</th>
+              <th scope="col" id="compare-head-b">Country B</th>
+            </tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= FAVOURITES ================= -->
+    <section class="section" id="favourites" aria-labelledby="favourites-title">
+      <header class="section-head">
+        <h2 id="favourites-title">Your favourites</h2>
+        <p class="section-sub">
+          Add countries with the star on any card, drag the handle to reorder them, and write a short note.
+          Everything is saved in this browser.
+        </p>
+      </header>
+
+      <p class="favourites-empty" id="favourites-empty">
+        Your list is empty. Use the star button on a country card to add the first one.
+      </p>
+
+      <ul class="favourites-list" id="favourites-list"></ul>
+
+      <div class="favourites-footer" id="favourites-footer" hidden>
+        <p class="favourites-count" id="favourites-count"></p>
+        <button class="btn btn-quiet btn-small" type="button" id="favourites-clear">Remove all favourites</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>
+        <strong>Country Explorer</strong> &middot; Web Programming course project &middot; plain HTML, CSS and JavaScript.
+      </p>
+      <p class="footer-small">
+        Data: <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a> (CC BY 4.0) &middot;
+        Flags: <a href="https://flagcdn.com/" target="_blank" rel="noopener">FlagCDN</a> &middot;
+        Population indicator SP.POP.TOTL.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Scripts are external files loaded with defer, in dependency order. -->
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/validation.js" defer></script>
+  <script src="js/favourites.js" defer></script>
+  <script src="js/render.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
